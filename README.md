@@ -4,7 +4,19 @@
 
 Exosuit is a shared memory and task list that ChatGPT, Claude, Codex and your other AI assistants can all read and write. It tracks what you asked each one to do, checks what comes back, and tells you what to work on next.
 
-[Try the demo](#try-it) · [How it works](#how-it-works) · [What's built and what isn't](#whats-built-and-what-isnt)
+[Try the demo](#try-it) · [Read the code](#read-the-code) · [How it works](#how-it-works) · [What's built and what isn't](#whats-built-and-what-isnt)
+
+## Read the code
+
+The source is about 61,000 lines of Python, with another 92,000 lines of tests. It's all under [`components/`](components/). If you only have ten minutes, start here:
+
+- **[A message that may or may not have arrived](components/gremlin-town/src/gremlin_town/workers/outbox.py).** Sends each request, and when the confirmation gets lost, marks it "uncertain" and checks before resending. ([tests](components/gremlin-town/tests/backend/test_backend.py))
+- **[Handing work over and checking it](components/gremlin-town/src/gremlin_town/service/service.py).** Creates requests, takes replies and records checks. Look for `_validate_check`: whoever did the work can't check it.
+- **[The shared record](components/brain-core/src/brain_core/records.py).** Every change is saved as a new version. If two assistants edit the same version of a task, the second is refused, not silently merged.
+- **[What to do next](components/brain-core/src/brain_core/orientation.py).** Ranks your open work with fixed rules and gives a reason for each pick. No AI model involved. ([tests](components/brain-core/tests/unit/test_orientation.py))
+- **[The demo](examples/offline_journey.py).** One short script that runs the request service and the record store together.
+
+This is a cleaned-up copy of a private repo I use every day. Personal records were replaced with made-up ones and the private commit history was left out, which is why there are only a few commits here.
 
 ## Working with agents IRL can be messy
 
@@ -40,7 +52,7 @@ It works in three parts, one for each thing you stop carrying in your head.
 
 **1. Memory: one shared record.** Tell any assistant something once, in plain words. Exosuit saves it to a record you own and gives you a receipt, or a clear failure. It never says "saved" when it isn't. Every assistant you've connected can then read it, so they all start from the same facts. An idea stays an idea until you say it's a task, and nothing is overwritten, only versioned.
 
-**2. Attention: handoffs that are tracked and checked.** When you give work to an assistant, Exosuit records who got it, what was asked and where it stands. When the assistant says "done", Exosuit requires a separate reviewer to sign off. The request stays open until someone else checks the result, and the assistant that did the work can't sign it off. Exosuit tracks those handoffs and flags what needs you.
+**2. Attention: handoffs that are tracked and checked.** When you give work to an assistant, Exosuit records who got it, what was asked and where it stands. When the assistant says "done", that's a claim, not a check. The result isn't recorded as checked until someone else checks it, and the assistant that did the work can't sign it off. Exosuit tracks those handoffs and flags what needs you.
 
 **3. Focus: Ciel, the executive function layer.** Ciel does the planning and prioritising, and you approve. It follows the same GTD steps:
 
@@ -58,7 +70,7 @@ Picture a normal day.
 - **Morning.** A card lands in your chat app: what's due, what slipped, what's new. You pick the three things that matter today.
 - **Midday.** You ask "what next?" The top pick is the intro you promised Sam by Friday, with the reason. Two alternatives sit under it.
 - **Handoff.** You give the link check to Codex. Exosuit records who has it.
-- **Afternoon.** Codex says it's done. Exosuit keeps the request open until Claude confirms the links work.
+- **Afternoon.** Codex says it's done. Exosuit doesn't record the result as checked until Claude confirms the links work.
 - **Evening.** Nothing buzzes. It only speaks up when something changes.
 
 ## How it works
